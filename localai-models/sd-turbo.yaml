@@ -1,0 +1,8 @@
+# LocalAI model config: one small, CPU-friendly image model.
+# First use downloads stabilityai/sd-turbo (~1.5 GB) into /tmp/localai.
+name: sd-turbo
+backend: diffusers
+parameters:
+  model: stabilityai/sd-turbo
+step: 1
+cpu: true

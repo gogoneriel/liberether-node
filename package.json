@@ -1,0 +1,14 @@
+{
+  "name": "liberether-node",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LiberEther node agent: registers nothing by itself, heartbeats, claims jobs from LiberWallet over HTTPS and runs AI providers.",
+  "scripts": {
+    "start": "node src/agent.mjs",
+    "test": "node --test src/config.test.mjs src/providers.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

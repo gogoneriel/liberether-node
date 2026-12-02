@@ -1,0 +1,9 @@
+# LiberEther node: the agent (AI jobs).
+# Easiest: ./install.sh (installs Docker if missing, fills .env, starts this).
+# By hand: copy .env.example to .env, fill it, then: docker compose up -d --build
+
+services:
+  agent:
+    build: .
+    restart: unless-stopped
+    env_file: .env

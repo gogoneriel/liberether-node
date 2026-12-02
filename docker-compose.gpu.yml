@@ -1,0 +1,6 @@
+# GPU override for the local AI stack: give Ollama the NVIDIA card.
+# The installer adds this file to COMPOSE_FILE only when the host passes
+# `docker run --rm --gpus all nvidia-smi`.
+services:
+  ollama:
+    gpus: all

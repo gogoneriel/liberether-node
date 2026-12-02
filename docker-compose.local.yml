@@ -1,0 +1,39 @@
+# Local AI engines for the LiberEther node. Used together with
+# docker-compose.yml when NODE_AI_MODE=local (the installer sets
+# COMPOSE_FILE accordingly). The agent reaches each engine by its service
+# name inside the compose network — no ports are published to the host.
+#
+# The first run downloads models into the named volumes (several GB).
+
+services:
+  agent:
+    depends_on:
+      - ollama
+      - speaches
+      - localai
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+
+  # OpenAI-style speech: /v1/audio/transcriptions + /v1/audio/speech.
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:latest-cpu
+    restart: unless-stopped
+    volumes:
+      - speaches-cache:/root/.cache
+
+  # OpenAI-style images: /v1/images/generations (sd-turbo, CPU).
+  localai:
+    image: localai/localai:latest-cpu
+    restart: unless-stopped
+    volumes:
+      - ./localai-models:/build/models:ro
+      - localai-cache:/tmp/localai
+
+volumes:
+  ollama:
+  speaches-cache:
+  localai-cache:
