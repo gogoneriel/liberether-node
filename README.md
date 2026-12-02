@@ -15,14 +15,25 @@ models run locally) or with your own API key.
 
 # liberether-node
 
-LiberEther V1 node agent: runs on each operator's Ubuntu machine (Docker) and turns it into a LiberEther node — AI compute.
+LiberEther V1 node agent: runs on each operator's machine (Docker on Ubuntu, WSL2 or a VPS; plain Node on a Mac) and turns it into a LiberEther node — AI compute.
+
+## One command (Ubuntu, VPS, Windows through WSL)
+
+```bash
+curl -fsSL https://wallet.liberether.com/install | bash
+```
+
+Register the node first at LiberWallet → **/dashboard/operator → Registrar node**; the API key is shown once. The installer installs Docker when missing, asks for that key (hidden) and one question: where the AI runs.
+
+- **On this computer (default, free)** — the models run locally through the compose services (Ollama for text and game code, Speaches for voice, LocalAI for images). No paid API key: the cost is electricity. The installer then measures the machine and prints what it can run; the node only announces the jobs that passed.
+- **My own API key** — for a weak PC: paste your own key (GLM or any OpenAI-compatible endpoint) and it pays the provider. Same points either way.
 
 ## What it does
 
-1. **Heartbeat** every 30s → LiberWallet `/api/nodes/heartbeat` (uptime, memory).
+1. **Heartbeat** every 30s → LiberWallet `/api/nodes/heartbeat` (uptime, memory, what the machine measured).
 2. **Claim poll** every 5s → `/api/nodes/jobs/claim`; runs the oldest queued job matching this node's capabilities.
-3. **Execute** via providers (`text-glm` and `voice` today; `local-llm` later) and **post the result** → the wallet pays the task points. The agent never touches money.
-4. **Earn points**: 10 points per online UTC day (20 of 24 hours with heartbeats) times a 1.0–3.0 multiplier from an online-day streak and finished-vs-failed jobs, plus 1 point per compute unit of every finished task (granted the moment the result is accepted, capped at 500 task points per UTC day). Points land in the same balance the rank badge uses. There is no dollar catalog and no 80/20 ledger: future payouts come from the LiberEther games revenue share (50% to operators, 50% LETH buyback-burn).
+3. **Execute** via providers (`text-glm`, `voice`, `game-code`, `image`) and **post the result** → the wallet pays the task points. The agent never touches money.
+4. **Earn points**: 10 points per online UTC day (20 of 24 hours with heartbeats) times a 1.0–3.0 multiplier from an online-day streak and finished-vs-failed jobs, plus 1 point per compute unit of every finished task (granted the moment the result is accepted, capped at 500 task points per UTC day). Points land in the same balance the rank badge uses, and they are the scoreboard for the future LiberEther games revenue share (50% to operators, 50% LETH buyback-burn).
 
 All traffic is outbound HTTPS with the node API key, so the machine needs no open port at all.
 
@@ -31,7 +42,7 @@ All traffic is outbound HTTPS with the node API key, so the machine needs no ope
 ```bash
 cd server/liberether-node
 npm install
-cp .env.example .env   # fill WALLET_API_URL + NODE_API_KEY (+ GLM_API_KEY)
+cp .env.example .env   # fill WALLET_API_URL + NODE_API_KEY (+ GLM_API_KEY, or set NODE_AI_MODE=local)
 npm start
 ```
 
@@ -40,12 +51,16 @@ The `NODE_API_KEY` comes from LiberWallet → **/dashboard/operator → Registra
 ## Production (Ubuntu VPS or laptop)
 
 ```bash
-./install.sh            # installs Docker if missing, fills .env (asks for the keys, hidden), starts the node
+./install.sh            # installs Docker if missing, fills .env, asks where the AI runs, starts the node
 ./install.sh --check    # only reports what is ready and what is missing
 docker compose logs -f agent
 ```
 
-This starts the agent only, which is all a text node needs. See [`docs/liberether-node-vps.md`](../../docs/liberether-node-vps.md) in the repo root for the full Ubuntu walkthrough.
+With `NODE_AI_MODE=local` the compose stack brings Ollama, Speaches and LocalAI
+alongside the agent (`docker-compose.local.yml`, plus `docker-compose.gpu.yml`
+when an NVIDIA GPU is available). To re-measure the machine after a hardware
+change: `docker compose run --rm --no-deps agent node src/measure.mjs`.
+See [`docs/liberether-node-vps.md`](../../docs/liberether-node-vps.md) in the repo root for the full Ubuntu walkthrough.
 
 ## Windows (WSL2)
 

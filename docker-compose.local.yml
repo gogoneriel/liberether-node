@@ -30,7 +30,7 @@ services:
     image: localai/localai:latest-cpu
     restart: unless-stopped
     volumes:
-      - ./localai-models:/build/models:ro
+      - ./localai-models:/build/models
       - localai-cache:/tmp/localai
 
 volumes:

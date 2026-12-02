@@ -101,11 +101,15 @@ async function timed(fn) {
   }
 }
 
-async function chat(base, key, model, messages, timeoutMs) {
+async function chat(base, key, model, messages, timeoutMs, jsonMode = false) {
   const res = await fetch(`${base}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, messages }),
+    body: JSON.stringify({
+      model,
+      messages,
+      ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+    }),
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`http_${res.status}`);
@@ -166,23 +170,34 @@ export async function measureMachine({ machine, engines }) {
   }
 
   const benchText = async () => {
-    const text = await chat(engines.glmBase, 'local', engines.codeModel, [
-      { role: 'user', content: 'Reply with the single word: ok' },
-    ]);
+    const text = await chat(
+      engines.glmBase,
+      'local',
+      engines.codeModel,
+      [{ role: 'user', content: 'Reply with the single word: ok' }],
+      BUDGETS.text
+    );
     return `${text.slice(0, 40)}…`;
   };
   const benchGameCode = async () => {
     const { parseGameCodeFiles, GAME_SYSTEM_PROMPT } = await import('./gameCode.mjs');
-    const text = await chat(engines.glmBase, 'local', engines.codeModel, [
-      { role: 'system', content: GAME_SYSTEM_PROMPT },
-      {
-        role: 'user',
-        content:
-          'Task brief: add a simple HealthPotion item script. One file: scripts/health_potion.gd ' +
-          'with a class_name HealthPotion extends Resource, an export var heal_amount := 20, ' +
-          'and a use() function. Return the JSON object with that one file.',
-      },
-    ]);
+    const text = await chat(
+      engines.glmBase,
+      'local',
+      engines.codeModel,
+      [
+        { role: 'system', content: GAME_SYSTEM_PROMPT },
+        {
+          role: 'user',
+          content:
+            'Task brief: add a simple HealthPotion item script. One file: scripts/health_potion.gd ' +
+            'with a class_name HealthPotion extends Resource, an export var heal_amount := 20, ' +
+            'and a use() function. Return the JSON object with that one file.',
+        },
+      ],
+      BUDGETS['game-code'],
+      true
+    );
     const { files } = parseGameCodeFiles(text);
     return `${files.length} file(s): ${files[0]?.path ?? 'none'}`;
   };

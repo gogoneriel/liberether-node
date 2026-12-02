@@ -183,6 +183,36 @@ test('voice provider speaks through ElevenLabs when its keys are set', async () 
   }
 });
 
+test('game-code provider retries without response_format when the endpoint rejects it', async () => {
+  const provider = providerFor('game-code');
+  const config = configWithVoice();
+
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    requests.push(body);
+    if (body.response_format) {
+      return new Response(JSON.stringify({ error: 'response_format not supported' }), { status: 400 });
+    }
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ files: [{ path: 'scripts/hud.gd', content: 'extends Control\n' }] }) } }],
+      }),
+      { status: 200 }
+    );
+  };
+  try {
+    const ok = await provider({ id: 'g5', payload: { brief: 'b' } }, config);
+    assert.equal(ok.files.length, 1);
+    assert.equal(requests.length, 2);
+    assert.ok(requests[0].response_format);
+    assert.equal(requests[1].response_format, undefined);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('image provider rejects a prompt-less job and a missing engine without calling anything', async () => {
   const provider = providerFor('image');
   assert.ok(provider);

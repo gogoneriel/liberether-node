@@ -118,21 +118,33 @@ export async function runGameCode(job, config) {
   const userContent =
     `Task brief:\n${brief}` + (context ? `\n\nRepository context:\n${context}` : '');
 
-  const res = await fetch(`${config.glm.apiBase}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${config.glm.apiKey}`,
-    },
-    body: JSON.stringify({
-      model: config.glm.model,
-      messages: [
-        { role: 'system', content: GAME_SYSTEM_PROMPT },
-        { role: 'user', content: userContent },
-      ],
-    }),
-    signal: AbortSignal.timeout(300_000),
-  });
+  // JSON mode: small local models (Ollama) and the GLM API both accept it,
+  // and it is the difference between a parseable game file and a broken one.
+  // A strict endpoint that rejects the field gets one retry without it.
+  const callChat = async (jsonMode) => {
+    const res = await fetch(`${config.glm.apiBase}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${config.glm.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: config.glm.model,
+        messages: [
+          { role: 'system', content: GAME_SYSTEM_PROMPT },
+          { role: 'user', content: userContent },
+        ],
+        ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+      }),
+      signal: AbortSignal.timeout(300_000),
+    });
+    return res;
+  };
+
+  let res = await callChat(true);
+  if (res.status === 400) {
+    res = await callChat(false);
+  }
 
   if (!res.ok) {
     throw new Error(`glm_api_${res.status}`);

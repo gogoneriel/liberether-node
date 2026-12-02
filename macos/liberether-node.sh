@@ -74,22 +74,66 @@ elif ! valid_node_key "$(get_env NODE_API_KEY)"; then
   note ".env: node API key saved"
 fi
 
-if [ -n "${GLM_API_KEY:-}" ]; then
-  set_env GLM_API_KEY "$GLM_API_KEY"
-  note ".env: AI provider key saved"
-elif [ -z "$(get_env GLM_API_KEY)" ] && [ -t 0 ]; then
-  say "Paste the AI provider key for text jobs (hidden). Press Enter to skip for now."
-  read -rsp "    GLM_API_KEY: " typed_glm
-  echo
-  typed_glm="$(printf '%s' "$typed_glm" | tr -d '[:space:]')"
-  if [ -n "$typed_glm" ]; then
-    set_env GLM_API_KEY "$typed_glm"
+# Where the AI runs. Same question as install.sh; Enter means local + free.
+if [ -z "$(get_env NODE_AI_MODE)" ] && [ -t 0 ]; then
+  say "Where should the AI models run?"
+  note "  1) On this Mac (just press Enter) - free: the models run on this Mac"
+  note "     through Ollama. The node measures the machine and announces what passed."
+  note "  2) My own API key - works on any Mac; you pay the provider."
+  read -rp "    Choose 1 or 2 [1]: " ai_choice
+  case "$(printf '%s' "$ai_choice" | tr -d '[:space:]')" in
+    2) set_env NODE_AI_MODE "api" ;;
+    *) set_env NODE_AI_MODE "local" ;;
+  esac
+elif [ -z "$(get_env NODE_AI_MODE)" ]; then
+  set_env NODE_AI_MODE "api"
+fi
+AI_MODE="$(get_env NODE_AI_MODE)"
+
+if [ "$AI_MODE" = "local" ]; then
+  if ! command -v ollama >/dev/null 2>&1; then
+    fail "Ollama is required for the local mode. Install it with:  brew install ollama  (or from https://ollama.com/download), then run this script again."
+  fi
+  if ! ollama list >/dev/null 2>&1; then
+    note "Starting Ollama (first run may take a moment)..."
+    (ollama serve >/dev/null 2>&1 &) || true
+    sleep 3
+  fi
+  ram_gb="$(sysctl -n hw.memsize | awk '{printf "%d", $1 / 1024 / 1024 / 1024}')"
+  if [ "$ram_gb" -ge 32 ]; then
+    model="qwen2.5-coder:7b"
+  elif [ "$ram_gb" -ge 12 ]; then
+    model="qwen2.5-coder:3b"
+  else
+    model="qwen2.5-coder:1.5b"
+  fi
+  set_env GLM_API_BASE "http://127.0.0.1:11434/v1"
+  set_env GLM_MODEL "$model"
+  set_env GLM_API_KEY "local"
+  say "Downloading the code model ($model). This happens once and can take a while."
+  ollama pull "$model"
+  say "Measuring this Mac (writes .machine-report.json; the node only announces what passed)."
+  node src/measure.mjs || note "Measurement did not finish; the worker retries by itself."
+else
+  if [ -n "${GLM_API_KEY:-}" ]; then
+    set_env GLM_API_KEY "$GLM_API_KEY"
     note ".env: AI provider key saved"
+  elif [ -z "$(get_env GLM_API_KEY)" ] && [ -t 0 ]; then
+    say "Paste the AI provider key for text jobs (hidden). Press Enter to skip for now."
+    read -rsp "    GLM_API_KEY: " typed_glm
+    echo
+    typed_glm="$(printf '%s' "$typed_glm" | tr -d '[:space:]')"
+    if [ -n "$typed_glm" ]; then
+      set_env GLM_API_KEY "$typed_glm"
+      note ".env: AI provider key saved"
+    fi
   fi
 fi
 
 valid_node_key "$(get_env NODE_API_KEY)" || fail "Node API key is missing."
-if [ -n "$(get_env GLM_API_KEY)" ]; then
+if [ "$(get_env NODE_AI_MODE)" = "local" ]; then
+  note "AI mode: local (models on this Mac through Ollama; no paid API key)"
+elif [ -n "$(get_env GLM_API_KEY)" ]; then
   note "AI provider key: set (text-glm jobs enabled)"
 else
   note "AI provider key: not set. The node can show Online but cannot run text jobs yet."
