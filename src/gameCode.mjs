@@ -17,6 +17,8 @@ export const GAME_SYSTEM_PROMPT = [
   '',
   'Rules:',
   '- Godot 4.x GDScript only, typed where practical. One commit-sized change.',
+  '- Return every file the brief names, including the unit test file.',
+  '  A result that omits a named target file fails acceptance.',
   '- Only these directories: scripts/, scenes/, docs/design/, assets/.',
   '- Only these extensions: .gd, .tscn, .tres, .md.',
   '- Never call OS.execute, OS.shell_execute, OS.shell_open, OS.create_process,',
