@@ -31,7 +31,7 @@ Register the node first at LiberWallet → **/dashboard/operator → Registrar n
 ## What it does
 
 1. **Heartbeat** every 30s → LiberWallet `/api/nodes/heartbeat` (uptime, memory, what the machine measured).
-2. **Claim poll** every 5s → `/api/nodes/jobs/claim`; runs the oldest queued job matching this node's capabilities.
+2. **Claim poll** every 30s while idle, and every 5s for 2 minutes after a job → `/api/nodes/jobs/claim`; runs the oldest queued job matching this node's capabilities. The first job after a quiet stretch can wait up to 30s.
 3. **Execute** via providers (`text-glm`, `voice`, `game-code`, `image`) and **post the result** → the wallet pays the task points. The agent never touches money.
 4. **Earn points**: 10 points per online UTC day (20 of 24 hours with heartbeats) times a 1.0–3.0 multiplier from an online-day streak and finished-vs-failed jobs, plus 1 point per compute unit of every finished task (granted the moment the result is accepted, capped at 500 task points per UTC day). Points land in the same balance the rank badge uses, and they are the scoreboard for the future LiberEther games revenue share (50% to operators, 50% LETH buyback-burn).
 

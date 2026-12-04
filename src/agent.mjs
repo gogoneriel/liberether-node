@@ -1,4 +1,4 @@
-import { parseConfig } from './config.mjs';
+import { CLAIM_BUSY_WINDOW_MS, claimWaitSec, parseConfig } from './config.mjs';
 import { createWalletApi } from './walletApi.mjs';
 import { providerFor } from './providers.mjs';
 import {
@@ -16,8 +16,9 @@ import {
  *
  * Two loops:
  *  - heartbeat every HEARTBEAT_INTERVAL_SEC: machine metrics.
- *  - claim poll every POLL_INTERVAL_SEC: asks LiberWallet for the next queued
- *    job matching one of this node's capabilities, runs it, posts the result.
+ *  - claim poll: every POLL_INTERVAL_SEC for 2 minutes after a job, otherwise
+ *    every IDLE_POLL_INTERVAL_SEC (or the pollAfterSec the wallet sends).
+ *    Runs the job and posts the result.
  *
  * The wallet grants task points when the result is accepted, so this process
  * never touches money.
@@ -140,18 +141,33 @@ async function main() {
   }
 
   // Claim poll loop.
+  let busyUntil = 0;
   async function claimLoop() {
     // eslint-disable-next-line no-constant-condition
     while (true) {
+      let waitSec = claimWaitSec({
+        pollIntervalSec: config.pollIntervalSec,
+        idlePollIntervalSec: config.idlePollIntervalSec,
+        busyUntil,
+        now: Date.now(),
+      });
       if (!paused && inFlight < config.maxConcurrentJobs) {
         try {
-          const { job, pausedReason } = await api.claimJob();
+          const { job, pausedReason, pollAfterSec } = await api.claimJob();
           if (job) {
+            busyUntil = Date.now() + CLAIM_BUSY_WINDOW_MS;
             inFlight += 1;
             void executeJob(job);
             continue; // immediately try to fill remaining slots
           }
           if (pausedReason) setPaused(pausedReason);
+          waitSec = claimWaitSec({
+            pollIntervalSec: config.pollIntervalSec,
+            idlePollIntervalSec: config.idlePollIntervalSec,
+            busyUntil,
+            now: Date.now(),
+            pollAfterSec,
+          });
         } catch (error) {
           if (error.status !== 401) {
             log(`claim failed: ${error.message}`);
@@ -160,7 +176,7 @@ async function main() {
           }
         }
       }
-      await sleep(config.pollIntervalSec * 1000);
+      await sleep(waitSec * 1000);
     }
   }
 

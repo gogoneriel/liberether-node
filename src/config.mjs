@@ -31,7 +31,8 @@
  *   NODE_CAPABILITIES       comma list; default derives from the mode
  *   MAX_CONCURRENT_JOBS     default 1
  *   HEARTBEAT_INTERVAL_SEC   default 30
- *   POLL_INTERVAL_SEC       default 5
+ *   POLL_INTERVAL_SEC       default 5 (used for 2 minutes after a job)
+ *   IDLE_POLL_INTERVAL_SEC  default 30 (used while no job has arrived)
  */
 
 import { capabilitiesFromReport, loadReport } from './machine.mjs';
@@ -154,6 +155,22 @@ export function parseConfig(env = process.env) {
     maxConcurrentJobs: Math.max(1, Number.parseInt(env.MAX_CONCURRENT_JOBS ?? '1', 10) || 1),
     heartbeatIntervalSec: Math.max(5, Number.parseInt(env.HEARTBEAT_INTERVAL_SEC ?? '30', 10) || 30),
     pollIntervalSec: Math.max(1, Number.parseInt(env.POLL_INTERVAL_SEC ?? '5', 10) || 5),
+    idlePollIntervalSec: Math.max(1, Number.parseInt(env.IDLE_POLL_INTERVAL_SEC ?? '30', 10) || 30),
     problems,
   };
+}
+
+/** How long a node keeps the fast poll after it received a job. */
+export const CLAIM_BUSY_WINDOW_MS = 2 * 60 * 1000;
+
+/**
+ * Seconds to wait before the next claim.
+ * The two minutes after a job stay on the fast poll. Otherwise the wallet's
+ * pollAfterSec wins (clamped), and the local idle default is the fallback.
+ */
+export function claimWaitSec({ pollIntervalSec, idlePollIntervalSec, busyUntil, now, pollAfterSec }) {
+  if (now < busyUntil) return pollIntervalSec;
+  const hinted = Number(pollAfterSec);
+  if (Number.isFinite(hinted)) return Math.min(120, Math.max(1, hinted));
+  return idlePollIntervalSec;
 }

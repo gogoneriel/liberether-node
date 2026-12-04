@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseConfig } from './config.mjs';
+import { claimWaitSec, parseConfig } from './config.mjs';
 
 test('parseConfig requires wallet url and a node api key', () => {
   const config = parseConfig({});
@@ -40,6 +40,18 @@ test('parseConfig clamps tuning values', () => {
   });
   assert.equal(config.maxConcurrentJobs, 1);
   assert.equal(config.pollIntervalSec, 1);
+  assert.equal(config.idlePollIntervalSec, 30);
+});
+
+test('claimWaitSec stays fast after a job and follows the wallet hint while idle', () => {
+  const now = 1_000_000;
+  const base = { pollIntervalSec: 5, idlePollIntervalSec: 30, now };
+  assert.equal(claimWaitSec({ ...base, busyUntil: now + 1000, pollAfterSec: 30 }), 5);
+  assert.equal(claimWaitSec({ ...base, busyUntil: now - 1, pollAfterSec: 30 }), 30);
+  assert.equal(claimWaitSec({ ...base, busyUntil: 0, pollAfterSec: 15 }), 15);
+  assert.equal(claimWaitSec({ ...base, busyUntil: 0 }), 30);
+  assert.equal(claimWaitSec({ ...base, busyUntil: 0, pollAfterSec: 0 }), 1);
+  assert.equal(claimWaitSec({ ...base, busyUntil: 0, pollAfterSec: 500 }), 120);
 });
 
 test('parseConfig derives the voice capability only with model + speech + stt keys', () => {
